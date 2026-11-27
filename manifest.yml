@@ -1,0 +1,72 @@
+modules:
+  jira:globalPage:
+    - key: nexus-ai-global-page
+      title: Nexus AI
+      resource: main
+      resolver:
+        function: resolver
+      layout: blank
+      icon: resource:main;logo.png
+
+  webtrigger:
+    - key: google-oauth-callback
+      function: google-callback-fn
+    - key: bamboo-oauth-callback
+      function: bamboo-callback-fn
+
+  scheduledTrigger:
+    - key: nexus-scheduled-sync-reconcile
+      function: scheduled-sync-fn
+      interval: hour
+
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: google-callback-fn
+      handler: index.googleCallbackHandler
+    - key: bamboo-callback-fn
+      handler: index.bambooCallbackHandler
+    - key: scheduled-sync-fn
+      handler: index.scheduledSyncHandler
+resources:
+  - key: main
+    path: static/nexus/build
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
+    - read:servicedesk-request
+    - read:jira-user
+    - read:cmdb-object:jira
+    - read:cmdb-schema:jira
+    - read:cmdb-type:jira
+  external:
+    fetch:
+      backend:
+        - address: api.groq.com
+        - address: "*.bamboohr.com"
+        - address: api.bamboohr.com
+        - address: trial0913dc65.bamboohr.com
+        - address: trial16561d8ac.bamboohr.com
+        - address: explified.bamboohr.com
+        - address: "*.aws.neon.tech"
+        - address: api.c-2.ap-southeast-1.aws.neon.tech
+        - address: "*.c-2.ap-southeast-1.aws.neon.tech"
+        - address: ep-twilight-sunset-ao80i4ea-pooler.c-2.ap-southeast-1.aws.neon.tech
+        - address: "*.online.miradore.com"
+        - address: online.miradore.com
+        - address: explified.online.miradore.com
+        - address: "*.miradore.com"
+        - address: api.miradore.com
+        - address: accounts.google.com
+        - address: oauth2.googleapis.com
+        - address: admin.googleapis.com
+        - address: www.googleapis.com
+        - address: api.resend.com
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/00eb2700-777c-478f-a269-476b9cb04ecc

@@ -1,0 +1,33 @@
+{
+  "name": "global-full-page-custom-ui",
+  "title": "Global full page custom UI",
+  "description": "Template for Global full page for custom UI",
+  "link": "https://developer.atlassian.com/platform/forge/manifest-reference/modules/global-full-page/",
+  "version": "1.2.5",
+  "main": "index.js",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:bamboo": "node scripts/test-bamboo.js",
+    "start": "npm --prefix static/nexus start",
+    "dev": "npm --prefix static/nexus run dev",
+    "watch": "npm --prefix static/nexus run watch",
+    "watch:build": "npm --prefix static/nexus run watch:build",
+    "build": "npm --prefix static/nexus run build"
+  },
+  "devDependencies": {
+    "eslint": "^8.56.0",
+    "eslint-plugin-react-hooks": "^4.6.0"
+  },
+  "dependencies": {
+    "@forge/api": "^8.4.0",
+    "@forge/bridge": "^7.3.0",
+    "@forge/kvs": "^2.1.1",
+    "@forge/resolver": "2.0.1",
+    "@neondatabase/serverless": "^1.2.0",
+    "dotenv": "^18.0.9",
+    "pg": "^8.23.1",
+    "react-router": "^8.5.2"
+  }
+}

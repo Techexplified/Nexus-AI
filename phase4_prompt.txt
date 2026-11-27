@@ -1,0 +1,891 @@
+<USER_REQUEST>
+# Nexus AI — Phase 4: Complete Remediation Management & JSM Integration
+
+Act as a senior full-stack engineer and software architect. Implement the complete Remediation Management module in the existing Nexus AI application.
+
+The goal is to build a fully functional remediation workflow connected to the existing Exception Center, AI analysis, risk scoring, Jira Service Management (JSM), and verification architecture.
+
+**Important: Do not redesign the existing application. Preserve the current UI design, colors, typography, spacing, components, navigation, and interaction patterns.**
+
+First inspect the existing repository and understand its architecture. Reuse existing services, models, APIs, authentication, tenant management, and integration connections.
+
+Do not create duplicate functionality or replace working implementations unnecessarily.
+
+---
+
+# 1. Overall workflow
+
+Implement the following lifecycle:
+
+RECONCILE → DETECT → PRIORITIZE → EXPLAIN → REMEDIATE → VERIFY → AUDIT
+
+The Remediation module must be connected to the existing exception records.
+
+Each exception must have its own remediation workflow.
+
+Example:
+
+Exception: NX-4824
+
+Title: Missing Account: Active employee Ashley Adams has no Google Identity.
+
+Recommended action: Provision Google Cloud Identity account.
+
+When an administrator starts remediation, Nexus AI must create an internal remediation plan, its tasks, and a linked JSM issue.
+
+The remediation process must continue until the corrective action has been independently verified.
+
+# 2. Separate the three main entities
+
+Maintain three separate concepts.
+
+## A. Exception
+
+Represents the original problem detected by Phase 2.
+
+Examples:
+- Terminated employee with active Google account.
+- Active employee missing a Google identity.
+- Device assigned to the wrong employee.
+- Asset ownership mismatch.
+
+Reuse the existing exception/conflict model.
+
+## B. Remediation Plan and Tasks
+
+Represent the corrective work required to resolve an exception.
+
+One exception can have one remediation plan containing multiple remediation tasks.
+
+Each task must have:
+- Unique internal task ID.
+- Title.
+- Description.
+- Assigned user.
+- Priority.
+- Due date.
+- Status.
+- Completion notes.
+- Creation timestamp.
+- Updated timestamp.
+- Execution mode (MANUAL or AUTOMATED).
+- Verification requirement.
+
+## C. JSM Issue
+
+Represents the external operational ticket in Jira Service Management.
+
+By default, create one JSM issue per exception.
+
+Multiple internal remediation tasks may link to the same JSM issue.
+
+Keep separate identifiers:
+- Exception ID.
+- Remediation Plan ID.
+- Remediation Task IDs.
+- JSM Issue Key.
+- JSM Issue ID.
+
+JSM must not replace Nexus AI's internal remediation records.
+
+---
+
+# 3. Remediation page — Main listing
+
+Create a dedicated Remediation page using the existing application's design system.
+
+This page should show all persisted remediation plans, not hardcoded examples.
+
+Each row/card should display:
+
+- Remediation ID.
+- Related exception ID.
+- Exception title.
+- Affected entity.
+- Category.
+- Risk score.
+- Priority.
+- Assigned owner.
+- Number of tasks.
+- Completed tasks.
+- JSM issue key, if created.
+- Remediation status.
+- Created date.
+- Due date.
+- Last updated timestamp.
+
+Provide filters for:
+
+- Status.
+- Priority.
+- Risk level.
+- Assigned owner.
+- Integration/source.
+- JSM linked/unlinked.
+- Creation date.
+- Due date.
+
+Provide search, sorting, and pagination.
+
+Use real backend APIs and database records.
+
+## Remediation statuses
+
+Support these plan-level statuses:
+
+- DRAFT
+- PENDING_APPROVAL
+- APPROVED
+- IN_PROGRESS
+- AWAITING_MANUAL_ACTION
+- AWAITING_VERIFICATION
+- VERIFIED
+- FAILED
+- BLOCKED
+- REJECTED
+- CANCELLED
+
+Do not mark a plan VERIFIED merely because all tasks are marked completed.
+
+Verification must independently establish that the original exception's mandatory conditions have passed.
+
+# 4. Individual remediation detail page
+
+When the user clicks any remediation record in the Remediation page, open its dedicated detail screen.
+
+Use a dynamic route based on the actual remediation ID.
+
+For example:
+
+`/remediation/:remediationId`
+
+The page must display:
+
+## A. Overview
+
+- Remediation ID.
+- Related exception ID.
+- Exception title.
+- Description.
+- Severity.
+- Risk score.
+- Priority.
+- Current remediation status.
+- Assigned owner.
+- Created timestamp.
+- Due date.
+
+## B. Related exception
+
+Show a link to the original Exception Details page.
+
+Display:
+- Original detection reason.
+- Rule ID.
+- Affected employee/device/asset/identity.
+- Supporting evidence.
+- AI-generated explanation, if available.
+- Recommended corrective action.
+
+Do not duplicate or independently hardcode exception information. Fetch it from the actual linked exception.
+
+## C. Remediation plan
+
+Display:
+- Objective.
+- Proposed corrective action.
+- Affected integration.
+- Execution mode.
+- Required permissions.
+- Human approval requirements.
+- Expected result.
+- Verification conditions.
+
+## D. Tasks
+
+Display all tasks linked to the remediation plan.
+
+Allow authorized users to:
+- Create a task.
+- Edit a task.
+- Assign an owner.
+- Change priority.
+- Set or update due dates.
+- Update task status.
+- Add completion notes.
+- View task history.
+
+All operations must persist in the database.
+
+## E. JSM integration
+
+Display:
+- JSM issue key.
+- JSM issue ID.
+- Issue URL.
+- Issue status, when available.
+- Creation timestamp.
+- Linked remediation tasks.
+
+Provide an Open in Jira action using the actual stored issue URL.
+
+## F. Verification
+
+Display:
+- Verification status.
+- Expected state.
+- Actual observed state.
+- Source integration.
+- Last verification timestamp.
+- Evidence.
+- Failure reasons.
+
+## G. Activity history
+
+Display all relevant actions in chronological order.
+
+Examples:
+- Remediation created.
+- Owner assigned.
+- Task created.
+- JSM issue created.
+- JSM issue linked.
+- Task status changed.
+- Manual action reported complete.
+- Verification started.
+- Verification passed or failed.
+
+---
+
+# 5. Exception Details page — Start remediation button
+
+The existing Exception Details page already contains:
+
+- Assign to me.
+- Create JSM issue.
+- Start remediation.
+- Recommended action.
+- Exception properties.
+
+Preserve the current UI and button placement.
+
+Implement the Start remediation button as follows.
+
+## When the administrator clicks Start remediation:
+
+### Step 1: Validate the exception
+
+- Fetch the actual exception.
+- Verify the user is authorized.
+- Check that the exception is eligible for remediation.
+- Check whether a remediation plan already exists.
+- Check whether the exception has already been verified or cancelled.
+- Check whether required evidence is available.
+
+If a remediation plan already exists, do not create a duplicate plan.
+
+Show a useful message:
+
+"Remediation plan already exists."
+
+Provide a link to the existing remediation detail page.
+
+### Step 2: Generate the remediation plan
+
+Use the existing exception evidence, rule information, risk score, and AI recommendations where available.
+
+Generate a structured remediation plan.
+
+For the Ashley Adams example:
+
+Objective:
+Provision a corporate Google Cloud Identity account for an active BambooHR employee.
+
+Suggested tasks:
+
+1. Confirm employee identity and employment status.
+2. Verify corporate email and employee identifier.
+3. Request Google account provisioning from the Workspace administrator.
+4. Confirm account creation.
+5. Synchronize Google Cloud Identity data.
+6. Verify that the new account is correctly linked to Ashley's canonical employee record.
+
+Do not hardcode these tasks for every exception.
+
+Generate the plan based on the actual exception category, evidence, and recommended action.
+
+If AI analysis is unavailable, use a deterministic rule-based template.
+
+### Step 3: Assign and configure
+
+Allow the administrator to:
+
+- Assign a remediation owner.
+- Set a priority.
+- Set a due date.
+- Review proposed tasks.
+- Edit tasks before creation.
+- Select whether to link an existing JSM issue or create one.
+
+Do not force the user to fill unnecessary fields. Reuse existing owner and priority information where appropriate.
+
+### Step 4: Persist the remediation plan
+
+Create the internal remediation plan and its tasks in the database.
+
+Use transactions and enforce the one-plan-per-exception policy.
+
+### Step 5: Create or link the JSM issue
+
+By default, Start remediation must also initiate JSM issue creation if no JSM issue is already linked to the exception.
+
+Use the JSM integration already configured in the Connections page.
+
+The issue should include:
+
+- Exception ID.
+- Exception title.
+- Exception description.
+- Severity and risk score.
+- Affected entity.
+- Detection rule.
+- Evidence summary.
+- Recommended corrective action.
+- Remediation plan ID.
+- Remediation tasks or a summary of the tasks.
+- Relevant Nexus AI detail-page link, if available.
+
+The JSM issue must be linked to the internal remediation plan and exception.
+
+### Step 6: Navigate to remediation details
+
+After successful creation, navigate to:
+
+`/remediation/:remediationId`
+
+Display the newly created plan and its linked JSM issue.
+
+If JSM issue creation fails, do not lose the internal remediation plan.
+
+Show the plan with a clear JSM creation failure state and provide a safe retry action.
+
+---
+
+# 6. Create JSM issue button — Independent behavior
+
+The existing Create JSM issue button on the Exception Details page must remain available.
+
+When clicked:
+
+1. Fetch the actual exception.
+2. Verify authorization.
+3. Check whether a JSM issue is already linked.
+4. If no issue exists, create the JSM issue.
+5. Store the JSM issue ID, key, URL, and creation timestamp.
+6. Link the issue to the exception.
+7. If a remediation plan already exists, link the issue to that plan as well.
+8. Refresh the exception page to show the linked issue.
+
+The button must work independently of Start remediation.
+
+An administrator must be able to create a JSM issue without creating a remediation plan.
+
+---
+
+# 7. Duplicate JSM issue prevention — Critical requirement
+
+Both Start remediation and Create JSM issue may initiate JSM issue creation.
+
+However, only one JSM issue should be created per exception by default.
+
+Implement strict duplicate prevention.
+
+### Scenario A: Create JSM issue first
+
+1. Administrator opens NX-4824.
+2. Clicks Create JSM issue.
+3. Nexus AI creates JSM issue IT-1052.
+4. Nexus AI persists the issue reference.
+
+Now the administrator clicks Start remediation.
+
+Expected:
+
+- Create the internal remediation plan and tasks.
+- Detect that IT-1052 is already linked.
+- Do not create another JSM issue.
+- Link the existing IT-1052 to the remediation plan.
+- Display a message indicating that the existing JSM issue was reused.
+
+### Scenario B: Start remediation first
+
+1. Administrator opens NX-4824.
+2. Clicks Start remediation.
+3. Nexus AI creates the internal remediation plan.
+4. Nexus AI creates JSM issue IT-1052.
+5. The issue is linked to the exception and remediation plan.
+
+Now the administrator clicks Create JSM issue again.
+
+Expected:
+
+- Do not create another issue.
+- Display an error or warning:
+
+"JSM issue already exists for this exception."
+
+Show the existing issue key and a link to open it.
+
+### Scenario C: Multiple rapid clicks
+
+If a user clicks either button multiple times, or multiple users initiate the operation simultaneously:
+
+- Only one JSM issue must be created.
+- Prevent concurrent duplicate creation.
+- Return the existing linked issue where appropriate.
+- Avoid duplicate internal remediation plans.
+
+### Database-level protection
+
+Application-level checks alone are insufficient.
+
+Implement:
+- Unique constraints on the appropriate tenant and exception relationship.
+- Transactional locking or another safe concurrency mechanism.
+- Idempotency keys.
+- Duplicate request handling.
+- Safe retry behavior.
+
+A recommended relationship is one JSM issue per tenant and exception, enforced by a database uniqueness constraint.
+
+If the issue creation request succeeds externally but the response is lost, reconcile the external creation result before retrying. Do not blindly create another issue.
+
+### User-facing messages
+
+If the issue already exists:
+
+"JSM issue already created for this exception."
+
+Display:
+- Existing issue key.
+- Issue URL.
+- Creation date.
+- Open in Jira action.
+
+Do not silently create another issue.
+
+---
+
+# 8. JSM issue creation service
+
+Implement a reusable backend service, such as:
+
+`JsmIssueService`
+
+Responsibilities:
+
+- Validate JSM connection.
+- Validate the configured project and request type.
+- Map exception fields to JSM fields.
+- Create the issue using the supported JSM API.
+- Handle authentication and permission errors.
+- Persist external issue references.
+- Handle duplicate requests.
+- Link issues to exceptions and remediation plans.
+- Handle retries safely.
+- Return structured responses.
+
+Use the actual JSM connection configuration.
+
+Do not hardcode project IDs, service desk IDs, request type IDs, or credentials.
+
+Inspect the existing JSM connection implementation and reuse its authentication model.
+
+If the current JSM integration does not support issue creation or lacks the required write permissions, show a clear configuration/permission error. Do not simulate successful issue creation.
+
+---
+
+# 9. Manual remediation workflow for read-only integrations
+
+Current integration permissions are read-only.
+
+Therefore, implement guided remediation as the default execution mode.
+
+For example, Nexus AI cannot directly provision Ashley's Google account with the existing read-only Google connection.
+
+The workflow should be:
+
+1. Generate remediation plan.
+2. Administrator reviews and approves it.
+3. Display manual instructions.
+4. Provide the appropriate external administration console link when available.
+5. Administrator performs the corrective action outside Nexus AI.
+6. Administrator marks the task as manually completed and adds notes.
+7. Nexus AI fetches fresh records through the read-only integration.
+8. Verification engine checks whether the expected state exists.
+
+Do not treat approval as execution.
+
+Do not treat manually reported completion as verified completion.
+
+Do not add fake write operations.
+
+If a future integration has explicitly granted write permissions, support automated execution only after checking action-specific permissions and approval policies.
+
+---
+
+# 10. Remediation task lifecycle
+
+Implement task-level statuses separately from plan-level statuses.
+
+Suggested task statuses:
+
+- TODO
+- ASSIGNED
+- IN_PROGRESS
+- BLOCKED
+- MANUALLY_COMPLETED
+- EXECUTED
+- AWAITING_VERIFICATION
+- VERIFIED
+- FAILED
+- CANCELLED
+
+Task updates must be persisted.
+
+Every task status change must create a history record.
+
+Do not automatically mark the complete remediation plan as VERIFIED just because individual tasks are completed.
+
+---
+
+# 11. Verification integration
+
+Connect the remediation module to the Phase 2 reconciliation engine and Phase 5 verification functionality.
+
+For every remediation plan, define mandatory verification conditions.
+
+For Ashley Adams:
+
+Expected conditions:
+
+- Ashley remains an active employee in BambooHR.
+- A Google Cloud Identity account now exists.
+- The account is linked to the correct canonical employee.
+- The identity relationship is correct.
+- No duplicate identity mapping has been created.
+
+After the administrator reports the manual action complete:
+
+1. Trigger or schedule a fresh source synchronization.
+2. Fetch the latest Google Cloud Identity records.
+3. Normalize the new data.
+4. Match the identity to Ashley's canonical employee record.
+5. Evaluate the verification conditions.
+6. Persist verification evidence and results.
+
+If all mandatory checks pass:
+- Mark the remediation VERIFIED.
+- Allow the original exception to transition to RESOLVED according to the existing exception lifecycle.
+
+If verification fails:
+- Keep the exception open.
+- Keep the remediation unresolved.
+- Show which checks failed.
+
+If the integration is unavailable or data is stale:
+- Use VERIFICATION_UNAVAILABLE or an equivalent inconclusive state.
+- Do not claim success.
+
+A JSM issue being marked Done must never automatically resolve the Nexus AI exception.
+
+---
+
+# 12. Database models
+
+Inspect the existing database before implementing migrations.
+
+Reuse equivalent existing models.
+
+Suggested models:
+
+## remediation_plans
+
+- id
+- tenantId
+- exceptionId
+- title
+- description
+- objective
+- status
+- priority
+- riskScore
+- assignedTo
+- dueDate
+- executionMode
+- createdBy
+- createdAt
+- updatedAt
+- verifiedAt
+
+## remediation_tasks
+
+- id
+- tenantId
+- remediationPlanId
+- title
+- description
+- status
+- priority
+- assignedTo
+- dueDate
+- executionMode
+- completionNotes
+- createdAt
+- updatedAt
+
+## remediation_task_history
+
+- id
+- taskId
+- previousStatus
+- newStatus
+- actorId
+- note
+- createdAt
+
+## jsm_issue_links
+
+- id
+- tenantId
+- exceptionId
+- remediationPlanId
+- jsmConnectionId
+- externalIssueId
+- externalIssueKey
+- externalIssueUrl
+- issueStatus
+- createdAt
+- updatedAt
+
+Enforce the one-JSM-issue-per-exception rule using the appropriate database-level uniqueness constraint.
+
+## remediation_approvals
+
+- id
+- tenantId
+- remediationPlanId
+- approverId
+- status
+- decisionReason
+- decidedAt
+- createdAt
+
+## remediation_verification_results
+
+- id
+- tenantId
+- remediationPlanId
+- exceptionId
+- status
+- checks
+- evidence
+- failureReasons
+- verifiedAt
+- createdAt
+
+## remediation_audit_history
+
+- id
+- tenantId
+- remediationPlanId
+- exceptionId
+- actorId
+- action
+- previousState
+- newState
+- metadata
+- createdAt
+
+These are proposed structures. Adapt them to the existing ORM and database conventions.
+
+Add the required foreign keys, indexes, and tenant constraints.
+
+---
+
+# 13. API implementation
+
+Follow the existing API conventions.
+
+Suggested endpoints:
+
+### Remediation plans
+- GET `/api/remediations`
+- GET `/api/remediations/:id`
+- POST `/api/remediations`
+- PATCH `/api/remediations/:id`
+- PATCH `/api/remediations/:id/status`
+
+### Tasks
+- GET `/api/remediations/:id/tasks`
+- POST `/api/remediations/:id/tasks`
+- PATCH `/api/remediation-tasks/:taskId`
+- PATCH `/api/remediation-tasks/:taskId/status`
+
+### JSM
+- POST `/api/exceptions/:exceptionId/jsm-issue`
+- GET `/api/exceptions/:exceptionId/jsm-issue`
+- POST `/api/remediations/:id/jsm-issue`
+- GET `/api/remediations/:id/jsm-issue`
+
+### Approval
+- POST `/api/remediations/:id/approve`
+- POST `/api/remediations/:id/reject`
+
+### Verification
+- POST `/api/remediations/:id/verify`
+- GET `/api/remediations/:id/verification`
+
+### History
+- GET `/api/remediations/:id/history`
+
+Do not blindly duplicate existing endpoints. Extend existing routes where appropriate.
+
+All endpoints must enforce authentication, tenant isolation, and role-based authorization.
+
+---
+
+# 14. Frontend interactions
+
+Preserve the existing Exception Details UI.
+
+Implement:
+
+### Assign to me
+- Assign the current exception to the logged-in user.
+- Persist ownership.
+- Update the Properties section.
+
+### Create JSM issue
+- Create one linked JSM issue if none exists.
+- If it already exists, show an informative duplicate warning and link.
+- Never create duplicates.
+
+### Start remediation
+- Open a remediation setup dialog or workflow.
+- Generate the plan and tasks.
+- Allow assignment and due-date configuration.
+- Reuse or create the linked JSM issue.
+- Persist everything.
+- Navigate to the new remediation detail page.
+
+### Remediation page
+- Show all persisted plans.
+- Clicking a plan opens its own detail page.
+- Support filters, search, pagination, and sorting.
+
+### Remediation detail page
+- Display overview, tasks, JSM linkage, verification, and activity history.
+- Allow authorized task and plan updates.
+- Show external issue links.
+- Show manual action instructions when write access is unavailable.
+
+Add appropriate loading, error, empty, and success states.
+
+Do not use mock data as a fallback for production API failures.
+
+---
+
+# 15. Testing
+
+Implement automated tests for:
+
+1. Start remediation creates one internal plan.
+2. Start remediation creates one JSM issue when none exists.
+3. Create JSM issue independently works without a remediation plan.
+4. Start remediation reuses an existing JSM issue.
+5. Create JSM issue after one already exists returns a duplicate error.
+6. Two simultaneous requests cannot create duplicate JSM issues.
+7. Two simultaneous Start remediation requests cannot create duplicate plans.
+8. JSM API failure does not delete the internal plan.
+9. Retry does not create a duplicate external issue.
+10. Task creation and updates persist.
+11. Assignment persists.
+12. Approval and rejection are audited.
+13. Manual completion does not automatically mean verified.
+14. JSM issue Done does not automatically resolve an exception.
+15. Fresh source data is used for verification.
+16. Verification failure leaves the exception open.
+17. Tenant isolation is enforced.
+18. Unauthorized users cannot create or update remediation records.
+19. Empty remediation page works correctly.
+20. Existing Phase 1, Phase 2, and Phase 3 functionality remains intact.
+
+Use mocks for automated JSM API tests. Perform integration testing with a configured test JSM environment separately.
+
+---
+
+# 16. Implementation sequence
+
+Implement incrementally:
+
+1. Audit existing Exception Details page and Connections implementation.
+2. Inspect current JSM API permissions and issue creation capability.
+3. Implement database models and migrations.
+4. Implement remediation plan and task services.
+5. Implement JSM issue creation and linking service.
+6. Implement duplicate prevention and concurrency protection.
+7. Implement Start remediation interaction.
+8. Implement Create JSM issue interaction.
+9. Implement Remediation listing page.
+10. Implement individual remediation detail page.
+11. Implement task assignment and status updates.
+12. Implement manual remediation instructions and completion reporting.
+13. Connect verification.
+14. Connect audit history.
+15. Add tests and run regression checks.
+
+Do not stop after generating a plan. Implement the feature.
+
+---
+
+# 17. Final acceptance criteria
+
+The implementation is complete only when:
+
+- Every exception can have a separate remediation workflow.
+- The Remediation page displays real database-backed plans.
+- Clicking a remediation opens its dedicated detail page.
+- Start remediation creates an internal plan and its tasks.
+- Start remediation also creates a JSM issue if none exists.
+- Create JSM issue works independently.
+- Only one JSM issue is created per exception by default.
+- Existing JSM issues are reused when Start remediation is initiated.
+- Repeated JSM creation attempts return a clear duplicate message.
+- Concurrent requests cannot create duplicates.
+- Failed JSM requests do not lose internal remediation data.
+- Tasks, owners, due dates, and statuses persist.
+- Read-only integrations use guided manual remediation.
+- Manual completion does not automatically mean verification succeeded.
+- Verification uses fresh source data.
+- JSM issue completion does not automatically resolve the exception.
+- Every important operation has an audit record.
+- Existing application UI and functionality remain intact.
+
+At the end, provide a page-by-page implementation report, database migration summary, API list, JSM integration behavior, duplicate-prevention strategy, and executed test results.
+
+Do not claim success for any external JSM issue creation or remediation action unless the real API operation has succeeded and its result has been persisted.
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2026-11-16T21:15:43+05:30.
+
+The user's current state is as follows:
+Active Document: c:\Users\Yash\Desktop\Jira\nexus-ai\.env (LANGUAGE_UNSPECIFIED)
+Cursor is on line: 25
+Other open documents:
+- c:\Users\Yash\Desktop\Jira\nexus-ai\.gitignore (LANGUAGE_UNSPECIFIED)
+- c:\Users\Yash\Desktop\Jira\nexus-ai\manifest.yml (LANGUAGE_UNSPECIFIED)
+- c:\Users\Yash\Desktop\Jira\nexus-ai\src\reconciliation\services\reconciliationRunService.js (LANGUAGE_UNSPECIFIED)
+- c:\Users\Yash\Desktop\Jira\nexus-ai\src\integrations\bamboohr\bamboohrAdapter.js (LANGUAGE_UNSPECIFIED)
+- c:\Users\Yash\Desktop\Jira\nexus-ai\src\reconciliation\rules\deviceRules.js (LANGUAGE_UNSPECIFIED)
+</ADDITIONAL_METADATA>
